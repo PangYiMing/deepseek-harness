@@ -1,36 +1,80 @@
 - heading "插件" [level=1]
-- paragraph: 添加和管理插件
 - button "刷新"
-- button "添加插件":
-  - img
-  - text: 添加插件
-- heading "官方" [level=3]
-- text: "6"
-- list:
-  - listitem:
-    - button "查看 智能体团队": 智能体团队
-    - text: Beta 启用智能体团队协作与团队工具。
-    - switch "启用 智能体团队"
-  - listitem:
-    - button "查看 智能体团队 Web 界面": 智能体团队 Web 界面
-    - text: Beta 在浏览器中查看团队成员、任务看板和成员会话。
-    - switch "启用 智能体团队 Web 界面"
-  - listitem:
-    - button "查看 终端": 终端
-    - text: 限制 agent 运行的每一条命令。
-  - listitem:
-    - button "查看 Agent 循环": Agent 循环
-    - text: Agent 如何派发工具调用。
-  - listitem:
-    - button "查看 Subagent": Subagent
-    - text: 设置 Subagent 的递归层级、数量和模型。
-  - listitem:
-    - button "查看 网页搜索": 网页搜索
-    - text: DeepSeek 搜索提供方。
-- heading "已安装" [level=3]
-- text: "1"
-- list:
-  - listitem:
-    - button "查看 bundle": bundle
-    - text: "Web e2e fixture: a bundle whose one row is an inert plugin."
-    - switch "启用 bundle" [checked]
+- group "添加插件":
+  - button "添加插件"
+  - button "选择添加插件方式"
+- navigation "插件导航":
+  - searchbox "搜索插件名称"
+  - heading "已安装" [level=2]
+  - button "@fixture/bundle"
+  - status
+  - switch "启用 @fixture/bundle" [checked]
+  - button "dsh-web-scaffold-defaults"
+  - status
+  - switch "启用 dsh-web-scaffold-defaults" [checked]
+  - heading "内置" [level=2]
+  - button "子智能体"
+  - button "网页搜索与获取"
+  - button "Agent 循环"
+  - button "终端"
+  - heading "实验性" [level=2]
+  - button "语音输入"
+  - status
+  - switch "启用 语音输入"
+  - button "语音朗读"
+  - status
+  - switch "启用 语音朗读"
+  - button "自定义插件索引"
+  - status
+  - switch "启用 自定义插件索引"
+  - button "自动授权审查"
+  - status
+  - switch "启用 自动授权审查"
+  - button "变更请求与工作树"
+  - status
+  - switch "启用 变更请求与工作树"
+  - button "连接器"
+  - status
+  - switch "启用 连接器"
+  - button "展开其余 9 项"
+- separator "调整插件侧边栏宽度"
+- heading "@fixture/bundle" [level=3]
+- text: v0.0.1
+- paragraph: Registry description for the fixture bundle.
+- status
+- switch "启用 @fixture/bundle" [checked]: 停用插件
+- button "卸载 @fixture/bundle": 卸载
+- tablist "@fixture/bundle":
+  - tab "设置" [selected]
+  - tab "概述"
+- tabpanel "设置":
+  - heading "包含的组件" [level=4]
+  - text: 共 3 个
+  - list:
+    - listitem:
+      - text: "@fixture/bundle Registry description for the fixture bundle."
+      - code: fixture-row
+      - text: 运行中
+      - switch "启用组件 @fixture/bundle" [checked]
+    - listitem:
+      - text: 文件搜索 搜索工作区中的文件。
+      - code: fixture-search
+      - code: "@fixture/bundle/search"
+      - text: 运行中
+      - switch "启用组件 文件搜索" [checked]
+    - listitem:
+      - text: 代码审查 审查工作区中的改动。
+      - code: fixture-review
+      - code: "@fixture/bundle/review"
+      - text: 运行中
+      - switch "启用组件 代码审查" [checked]
+- complementary:
+  - heading "版本信息" [level=4]
+  - term: 当前版本
+  - definition: 0.0.1
+  - term: 代码来源
+  - definition:
+    - code: file:{{fixtures}}/fixture-bundle
+  - term: 包名
+  - definition:
+    - code: "@fixture/bundle"

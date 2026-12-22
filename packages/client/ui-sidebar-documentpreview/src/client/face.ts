@@ -1,30 +1,23 @@
 /**
- * The preview's asynchronous half: reading pages into the store.
- *
- * The component never awaits anything. It asks for a page and this face performs
- * the read and writes the outcome through the store's own actions — the
- * Slot-standard `inject` form, so the write set stays the store's. The session
- * the read runs under comes from the file's address, not from the slot's
- * session: the address is the read's whole authority.
- *
- * A tab's pages are one file version walked from the first line. Dropping them
- * — a reload, or a page of a newer version arriving past the first line, which
- * restarts the walk — retires every read still in flight for the tab: a
- * settlement from before the drop writes nothing. Cleanup rides the owner's
- * `signal`, armed once per tab by its first read: the abort forgets the tab's
- * bucket and this bookkeeping, a request is not made for a record that already
- * ended, and a settlement arriving after the record is gone has nothing left to
- * write to. A tab that never read has no bucket to forget.
+ * Reads pages under the file address's Session. Restart from page one on version changes. Reloads and tab
+ * disposal invalidate pending results so stale reads cannot refill a cleared tab.
+ * @see [How it reads](../../README.md#how-it-reads)
  */
 import type { BoundActions } from '@deepseek-ai/dsh-client-store'
-import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit'
+import type { TabId } from '@deepseek-ai/dsh-client-ui-dockkit/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReadDocumentBytes, ReadWorkspaceFilePage, SessionFile } from './rpc.ts'
 import type { TextStore } from './store.ts'
 import type { DocumentLoadMode } from './document/registry.ts'
+import type { Resources } from '@deepseek-ai/dsh-client-resources/client'
+import { ResourceGroup } from './document/resource-group.ts'
 
 /** The preview's injected business face, as the body receives it. */
 export interface TextInjected {
+  /** Observe one renderer dependency. @param tabId - owning tab. @param address - resource address. @param signal - tab lifetime. */
+  readonly addResource: (tabId: TabId, address: string, signal: AbortSignal) => void
+  /** Replace dependency membership. @param tabId - owning tab. @param addresses - resource addresses. @param signal - tab lifetime. */
+  readonly setResources: (tabId: TabId, addresses: readonly string[], signal: AbortSignal) => void
   /**
    * Read one page into the store. A page of a newer file version than the pages
    * held, arriving past the first line, is not kept: the tab's pages are dropped
@@ -84,6 +77,7 @@ export interface TextInjected {
  * which also arms the one abort listener that forgets the tab.
  */
 interface TabReads {
+  group: ResourceGroup
   generation: number
   version: string | undefined
   mode: DocumentLoadMode
@@ -94,12 +88,14 @@ interface TabReads {
 /**
  * Bind the preview's face to one paged read and one complete-byte read.
  * @param read - the bound `workspaceFiles.read` call.
- * @param readAll - ordinary complete-byte Remote read.
+ * @param readAll - complete-byte workspace Remote read.
+ * @param resources - shared metadata sources for the document and its dependencies.
  * @returns the Slot `inject` factory: bound actions in, face out. The slot's session id is unused because the address carries its own.
  */
 export function textFace(
   read: ReadWorkspaceFilePage,
   readAll: ReadDocumentBytes,
+  resources: Resources,
 ): (sessionId: SessionId, actions: BoundActions<TextStore>) => TextInjected {
   return (_sessionId: SessionId, actions: BoundActions<TextStore>): TextInjected => {
     const tabs = new Map<TabId, TabReads>()
@@ -108,10 +104,14 @@ export function textFace(
     const readsOf = (tabId: TabId, signal: AbortSignal): TabReads => {
       const held = tabs.get(tabId)
       if (held !== undefined) return held
-      const created: TabReads = { generation: 0, version: undefined, mode: 'text-pages' }
+      const created: TabReads = {
+        generation: 0, version: undefined, mode: 'text-pages',
+        group: new ResourceGroup(resources, () => { actions.resourceChanged(tabId) }),
+      }
       tabs.set(tabId, created)
       signal.addEventListener('abort', () => {
         created.controller?.abort()
+        created.group.close()
         tabs.delete(tabId)
         actions.forget(tabId)
       }, { once: true })
@@ -191,6 +191,12 @@ export function textFace(
       else loadAll(tabId, file, signal, observedVersion)
     }
     return {
+      addResource: (tabId, address, signal) => {
+        if (!signal.aborted) readsOf(tabId, signal).group.add(address)
+      },
+      setResources: (tabId, addresses, signal) => {
+        if (!signal.aborted) readsOf(tabId, signal).group.set(addresses)
+      },
       loadPage, reloadPages: restart, loadAll,
       prepareRenderer: (tabId, signal, rendererId, observedVersion, reload = false) => {
         if (signal.aborted) return

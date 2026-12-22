@@ -1,16 +1,7 @@
 /**
- * Positional pricing shared by measurement and the context-breakdown fold:
- * measurement retains attachment details for route pricing; breakdown keeps
- * only retained node identities, heuristic prices, and system classification.
- * The occupancy projection uses the scalar shadow-price protocol instead.
- *
- * The fold is a plan/commit pair: {@link planSurfaceTokens} runs every
- * fallible step read-only and {@link commitSurfaceTokens} mutates in place,
- * so a throw leaves the caller's state untouched and the same malformed
- * event fails identically on every retry.
- * Nodes also carry durable attachment occurrences and their structural prices,
- * so `measure()` can price the request representation sent to the model.
- *
+ * Keeps per-node costs and attachment details for route-specific measurement. All fallible work belongs in
+ * the read-only plan so failed events can be retried without changing the committed total.
+ * @see [Fold flow](../README.md#fold-flow)
  * @module @deepseek-ai/dsh-token-meter/surface-fold
  */
 
@@ -64,10 +55,6 @@ function collectProjectedAttachments(
     } else if (block.type === 'file') {
       files.push(block.attachment)
       fileTokens += estimateStructuralBlock(block)
-    } else if (block.type === 'tool-result') {
-      const nested = collectProjectedAttachments(block.content, images, files)
-      imageTokens += nested.imageTokens
-      fileTokens += nested.fileTokens
     }
   }
   return { imageTokens, fileTokens }

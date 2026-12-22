@@ -6,29 +6,17 @@
  * session and a workspace path while a tab carries a `dsh-resource://file/`
  * session address, so this module also owns that translation.
  */
+import type { ClientRemote } from '@deepseek-ai/dsh-api-gateway/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
+// Merges the generated `workspaceFiles` namespace into the Remote face.
+import type {} from '@deepseek-ai/dsh-api-workspace-files/remote'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { WorkspaceFileBytes, WorkspaceFileRange, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
+import type { WorkspaceFileBytes, WorkspaceFileText } from '@deepseek-ai/dsh-api-workspace-files/types'
 import { parseFileAddress } from '@deepseek-ai/dsh-util-workspace-path'
 
-/** The slice of the Client Remote this package calls. */
+/** The slice of the Client Remote this package calls: the generated `workspaceFiles.read`, one page of lines per call. */
 export interface WorkspaceFilesReadRemote {
-  readonly workspaceFiles: {
-    /**
-     * Read one page of lines.
-     * @param sessionId - the session whose workspace resolves `path`.
-     * @param path - workspace path, absolute or relative to the workspace root.
-     * @param range - 1-based start line; the Host's page cap applies when `limit` is absent.
-     * @param signal - cancels the call.
-     * @returns the page, or the failure the Host declares.
-     */
-    read(
-      sessionId: SessionId,
-      path: string,
-      range: WorkspaceFileRange,
-      signal?: AbortSignal,
-    ): Promise<RemoteResult<WorkspaceFileText>>
-  }
+  readonly workspaceFiles: Pick<ClientRemote['workspaceFiles'], 'read'>
 }
 
 /**
@@ -81,25 +69,13 @@ export function createReadPage(remote: WorkspaceFilesReadRemote): ReadWorkspaceF
   return (sessionId, path, offset, signal) => remote.workspaceFiles.read(sessionId, path, { offset }, signal)
 }
 
-/** Complete document bytes borrowed read-only by renderers; copy before transferring to a Worker. */
-export type DocumentFileBytes = Omit<WorkspaceFileBytes, 'data'> & { readonly data: Uint8Array<ArrayBuffer> }
+/** Document bytes borrowed read-only by renderers; copy before transferring to a Worker. */
+export type DocumentFileBytes = WorkspaceFileBytes<Uint8Array<ArrayBuffer>>
 
 /**
  * Read a complete file through the Host endpoint.
  * @param file - Session and path decoded from the tab address.
  * @param signal - owning tab lifetime.
- * @returns complete binary bytes, including declared failures.
+ * @returns complete native bytes, including declared failures.
  */
 export type ReadDocumentBytes = (file: SessionFile, signal: AbortSignal) => Promise<RemoteResult<DocumentFileBytes>>
-
-/**
- * Decode one successful Remote byte result for document renderers.
- * @param file - Host byte result with base64 data.
- * @returns the same metadata with native bytes; malformed base64 throws.
- */
-export function documentFileBytes(file: WorkspaceFileBytes): DocumentFileBytes {
-  const binary = atob(file.data)
-  const data = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index++) data[index] = binary.charCodeAt(index)
-  return { ...file, data }
-}

@@ -1,35 +1,42 @@
 - heading "插件" [level=1]
-- paragraph: 添加和管理插件
 - button "刷新"
-- button "添加插件":
-  - img
-  - text: 添加插件
-- heading "官方" [level=3]
-- text: "6"
-- list:
-  - listitem:
-    - button "查看 智能体团队": 智能体团队
-    - text: Beta 启用智能体团队协作与团队工具。
-    - switch "启用 智能体团队"
-  - listitem:
-    - button "查看 智能体团队 Web 界面": 智能体团队 Web 界面
-    - text: Beta 在浏览器中查看团队成员、任务看板和成员会话。
-    - switch "启用 智能体团队 Web 界面"
-  - listitem:
-    - button "查看 终端": 终端
-    - text: 限制 agent 运行的每一条命令。
-  - listitem:
-    - button "查看 Agent 循环": Agent 循环
-    - text: Agent 如何派发工具调用。
-  - listitem:
-    - button "查看 Subagent": Subagent
-    - text: 设置 Subagent 的递归层级、数量和模型。
-  - listitem:
-    - button "查看 网页搜索": 网页搜索
-    - text: DeepSeek 搜索提供方。
-- heading "已安装" [level=3]
-- text: "1"
-- list:
-  - listitem:
-    - button "查看 live-client": live-client
-    - switch "启用 live-client"
+- group "添加插件":
+  - button "添加插件"
+  - button "选择添加插件方式"
+- navigation "插件导航":
+  - searchbox "搜索插件名称"
+  - heading "已安装" [level=2]
+  - button "@fixture/live-client"
+  - status
+  - switch "启用 @fixture/live-client"
+  - button "dsh-web-scaffold-defaults"
+  - status
+  - switch "启用 dsh-web-scaffold-defaults" [checked]
+  - heading "内置" [level=2]
+  - button "子智能体"
+  - button "网页搜索与获取"
+  - button "Agent 循环"
+  - button "终端"
+  - heading "实验性" [level=2]
+  - button "语音输入"
+  - status
+  - switch "启用 语音输入"
+  - button "语音朗读"
+  - status
+  - switch "启用 语音朗读"
+  - button "自定义插件索引"
+  - status
+  - switch "启用 自定义插件索引"
+  - button "自动授权审查"
+  - status
+  - switch "启用 自动授权审查"
+  - button "变更请求与工作树"
+  - status
+  - switch "启用 变更请求与工作树"
+  - button "连接器"
+  - status
+  - switch "启用 连接器"
+  - button "展开其余 9 项"
+- separator "调整插件侧边栏宽度"
+- heading "管理和配置你的插件" [level=2]
+- paragraph: 在这里配置官方插件，安装和管理其他插件

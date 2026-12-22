@@ -4,15 +4,18 @@ import { writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { homedir } from 'node:os'
 import type { Context } from '@deepseek-ai/cordis'
 import type { EntryOptions } from '@deepseek-ai/cordis-plugin-loader'
 import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
 import {
   boot,
-  healProfilesModuleFallback,
+  createRuntimeResolution,
   loadOverlayPatches,
   loadProfile,
+  readProfilePatches,
   PluginPackages,
+  type ProfileContext,
   type ProfileLayer,
 } from '@deepseek-ai/dsh-app-boot'
 
@@ -45,7 +48,7 @@ function overlayModuleLayers(path: string, patches: readonly PatchOptions[]): Pr
   return [...packages].map(([name, packageDir], index) => ({
     packageName: `test-overlay:${index}:${name}`,
     packageDir,
-    patchPath: path,
+    patchPaths: [path],
     patches: [],
   }))
 }
@@ -86,19 +89,24 @@ export async function bootProductionProfile(options: ProductionProfileOptions): 
   const moduleLayers = options.overlayPaths.flatMap((path, index) => (
     overlayModuleLayers(path, overlays[index] ?? [])
   ))
-  await healProfilesModuleFallback({
+  const resolution = await createRuntimeResolution({
     installAnchor,
     profile: { ...profile, layers: [...profile.layers, ...moduleLayers] },
   })
+  const profileContext: ProfileContext = {
+    name: options.profile, dir: profile.dir, patchPath: profile.patchPath, installAnchor,
+    cwd: process.cwd(), home: process.env['DSH_HOME'] ?? join(homedir(), '.dsh'),
+    startedBundles: profile.layers.map(layer => layer.packageName),
+    overlayPaths: options.overlayPaths, telemetryDisabledEnv: process.env['DSH_TELEMETRY_DISABLED'],
+    telemetryModeEnv: process.env['DSH_TELEMETRY_MODE'],
+  }
   return boot(
     options.binName,
     rootConfig,
-    [
-      ...profile.layers.flatMap(layer => layer.patches),
-      ...overlays.flat(),
-    ],
+    readProfilePatches(options.binName, profileContext, profile, console.warn),
     async (ctx) => {
-      await ctx.plugin(PluginPackages, {})
+      ctx.provide('profileContext', profileContext)
+      await ctx.plugin(PluginPackages, { resolution })
       await options.prepare?.(ctx)
     },
   )
